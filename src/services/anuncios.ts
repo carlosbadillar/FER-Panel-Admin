@@ -64,6 +64,7 @@ export async function crearAnuncio(
     estado: publicar ? 'publicado' : 'borrador',
     publicarEn: publicarEn ? Timestamp.fromDate(publicarEn) : serverTimestamp(),
     likes: 0,
+    notificado: false,
     creadoPor: uid,
     creadoEn: serverTimestamp(),
     actualizadoEn: serverTimestamp(),
@@ -89,6 +90,7 @@ export async function publicarAnuncio(id: string): Promise<void> {
   await updateDoc(doc(db, 'anuncios', id), {
     estado: 'publicado',
     publicarEn: serverTimestamp(),
+    notificado: false,
     actualizadoEn: serverTimestamp(),
   });
 }

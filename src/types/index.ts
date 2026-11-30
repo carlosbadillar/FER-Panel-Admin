@@ -29,6 +29,9 @@ export interface Anuncio {
   fechaEvento?: Timestamp | null;   // inicio, con hora
   fechaFin?: Timestamp | null;
   lugar?: string | null;
+  notificado?: boolean;
+  notificadoEn?: Timestamp | null;
+  notificacionIntentos?: number;
 }
 
 export interface AuthUser {

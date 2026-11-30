@@ -16,8 +16,17 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
         && request.resource.data.likes is int
         && request.resource.data.likes >= 0
-        && (request.resource.data.likes == resource.data.likes + 1
-         || request.resource.data.likes == resource.data.likes - 1));
+        && (request.resource.data.likes == resource.data.get('likes', 0) + 1
+         || request.resource.data.likes == resource.data.get('likes', 0) - 1));
+    }
+    match /reportes/{id} {
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(
+        ['categoria','descripcion','contacto','tipoUsuario','dispositivo','fecha','timestampMillis'])
+        && request.resource.data.descripcion is string
+        && request.resource.data.descripcion.size() > 0
+        && request.resource.data.descripcion.size() <= 2000;
+      allow read, update, delete: if isAdmin();
     }
   }
 }
