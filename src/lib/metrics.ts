@@ -1,4 +1,4 @@
-import { isProgramado, isVisible, toDate } from '@/lib/anuncioUtils';
+import { isEvento, isProgramado, isVisible, toDate } from '@/lib/anuncioUtils';
 import type { Anuncio } from '@/types';
 
 export type Periodo = 7 | 30 | 90;
@@ -8,6 +8,8 @@ export interface SemanaPunto {
   rango: string;
   publicados: number;
   likes: number;
+  guardados: number;
+  agendados: number;
 }
 
 export interface DashboardMetrics {
@@ -20,6 +22,10 @@ export interface DashboardMetrics {
   urgentes: number;
   likesPeriodo: number;
   likesPromedio: number;
+  guardadosPeriodo: number;
+  agendadosPeriodo: number;
+  eventosActivos: number;
+  eventosProximos: number;
   porAudiencia: { becarios: number; aspirantes: number };
   semanas: SemanaPunto[];
 }
@@ -48,8 +54,15 @@ export function calcularMetricas(anuncios: Anuncio[], periodo: Periodo, now = ne
   const delPeriodo = anuncios.filter((a) => enRango(a, inicio, now));
   const delAnterior = anuncios.filter((a) => enRango(a, inicioAnterior, inicio));
   const likesPeriodo = delPeriodo.reduce((s, a) => s + (a.likes ?? 0), 0);
+  const guardadosPeriodo = delPeriodo.reduce((s, a) => s + (a.guardados ?? 0), 0);
+  const agendadosPeriodo = delPeriodo.reduce((s, a) => s + (a.agendados ?? 0), 0);
 
   const visibles = anuncios.filter((a) => isVisible(a, now));
+  const eventosVisibles = visibles.filter((a) => isEvento(a));
+  const eventosProximos = eventosVisibles.filter((a) => {
+    const fe = toDate(a.fechaEvento) ?? toDate(a.fecha);
+    return !!fe && fe >= now;
+  }).length;
 
   // Últimas 4 semanas (de la más antigua a la más reciente)
   const semanas: SemanaPunto[] = [];
@@ -62,6 +75,8 @@ export function calcularMetricas(anuncios: Anuncio[], periodo: Periodo, now = ne
       rango: rangoCorto(desde, new Date(hasta.getTime() - DIA)),
       publicados: items.length,
       likes: items.reduce((s, a) => s + (a.likes ?? 0), 0),
+      guardados: items.reduce((s, a) => s + (a.guardados ?? 0), 0),
+      agendados: items.reduce((s, a) => s + (a.agendados ?? 0), 0),
     });
   }
 
@@ -75,6 +90,10 @@ export function calcularMetricas(anuncios: Anuncio[], periodo: Periodo, now = ne
     urgentes: visibles.filter((a) => a.prioridad === 'urgente').length,
     likesPeriodo,
     likesPromedio: delPeriodo.length ? likesPeriodo / delPeriodo.length : 0,
+    guardadosPeriodo,
+    agendadosPeriodo,
+    eventosActivos: eventosVisibles.length,
+    eventosProximos,
     porAudiencia: {
       becarios: visibles.filter((a) => a.audiencias.includes('becarios')).length,
       aspirantes: visibles.filter((a) => a.audiencias.includes('aspirantes')).length,
@@ -82,4 +101,3 @@ export function calcularMetricas(anuncios: Anuncio[], periodo: Periodo, now = ne
     semanas,
   };
 }
-

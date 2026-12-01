@@ -1,32 +1,102 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // Admin = sesión NO anónima + users/{uid}.isAdmin == true.
+    // isAdmin no puede ser escrito desde clientes (ver match /users).
     function isAdmin() {
-      return request.auth != null
+      return signedIn()
         && request.auth.token.firebase.sign_in_provider != 'anonymous'
-        && get(/databases/$(db)/documents/users/$(request.auth.uid)).data.isAdmin == true;
+        && get(/databases/$(db)/documents/users/$(request.auth.uid)).data.get('isAdmin', false) == true;
+    }
+
+    function anuncioValido() {
+      let d = request.resource.data;
+      return d.titulo is string && d.titulo.size() > 0 && d.titulo.size() <= 120
+          && d.get('resumen', '') is string && d.get('resumen', '').size() <= 300
+          && d.get('descripcion', '') is string && d.get('descripcion', '').size() <= 10000
+          && d.get('tags', []) is list && d.get('tags', []).size() <= 10
+          && d.audiencias is list && d.audiencias.size() > 0
+          && d.audiencias.hasOnly(['becarios', 'aspirantes'])
+          && d.estado in ['borrador', 'publicado', 'archivado']
+          && d.get('prioridad', 'normal') in ['normal', 'urgente']
+          && d.get('imagenesSecundarias', []) is list && d.get('imagenesSecundarias', []).size() <= 10
+          && d.get('adjuntos', []) is list && d.get('adjuntos', []).size() <= 10
+          && (d.get('lugar', null) == null || d.get('lugar', null) is string);
+    }
+
+    // Un usuario de la app solo puede mover UN contador (+1 o -1) sobre un anuncio publicado.
+    function cambioDeContador(campo) {
+      let antes = resource.data.get(campo, 0);
+      let despues = request.resource.data.get(campo, 0);
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([campo])
+          && despues is int && despues >= 0
+          && (despues == antes + 1 || despues == antes - 1);
     }
 
     match /anuncios/{id} {
       allow read: if resource.data.estado == 'publicado' || isAdmin();
-      allow create, delete: if isAdmin();
-      allow update: if isAdmin() || (
-        request.auth != null
+      allow create: if isAdmin() && anuncioValido();
+      allow delete: if isAdmin();
+      allow update: if (isAdmin() && anuncioValido()) || (
+        signedIn()
         && resource.data.estado == 'publicado'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
-        && request.resource.data.likes is int
-        && request.resource.data.likes >= 0
-        && (request.resource.data.likes == resource.data.get('likes', 0) + 1
-         || request.resource.data.likes == resource.data.get('likes', 0) - 1));
+        && (cambioDeContador('likes')
+            || cambioDeContador('guardados')
+            || cambioDeContador('agendados'))
+      );
     }
+
+    // Reportes enviados desde la app móvil
     match /reportes/{id} {
-      allow create: if request.auth != null
+      allow create: if signedIn()
         && request.resource.data.keys().hasOnly(
-        ['categoria','descripcion','contacto','tipoUsuario','dispositivo','fecha','timestampMillis'])
+          ['categoria', 'descripcion', 'contacto', 'tipoUsuario', 'dispositivo', 'fecha', 'timestampMillis']
+        )
         && request.resource.data.descripcion is string
         && request.resource.data.descripcion.size() > 0
         && request.resource.data.descripcion.size() <= 2000;
       allow read, update, delete: if isAdmin();
+    }
+
+    // Usuarios: nadie desde web/app puede auto-asignarse isAdmin
+    match /users/{uid} {
+      allow read: if (signedIn() && request.auth.uid == uid) || isAdmin();
+      allow create: if signedIn() && request.auth.uid == uid
+                    && !('isAdmin' in request.resource.data);
+      allow update: if signedIn() && request.auth.uid == uid
+                    && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin']);
+      allow delete: if false;
+    }
+
+    // Solicitudes / campañas de notificaciones push
+    match /notificaciones/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+                    && request.resource.data.estado in ['pendiente', 'programada']
+                    && request.resource.data.creadoPor == request.auth.uid
+                    && request.resource.data.titulo is string
+                    && request.resource.data.titulo.size() > 0
+                    && request.resource.data.titulo.size() <= 120
+                    && request.resource.data.cuerpo is string
+                    && request.resource.data.cuerpo.size() <= 300
+                    && request.resource.data.audiencias is list
+                    && request.resource.data.audiencias.size() > 0
+                    && request.resource.data.audiencias.hasOnly(['becarios', 'aspirantes']);
+      allow update, delete: if false;
+    }
+
+    // Bitácora de auditoría (append-only)
+    match /auditoria/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+                    && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.fecha == request.time;
+      allow update, delete: if false;
     }
   }
 }

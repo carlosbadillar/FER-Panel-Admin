@@ -17,6 +17,11 @@ export function isVisible(a: Anuncio, now = new Date()): boolean {
   return a.estado === 'publicado' && !isProgramado(a, now);
 }
 
+/** Es un evento si tiene fechaEvento o su primera etiqueta contiene "evento". */
+export function isEvento(a: Anuncio): boolean {
+  return !!a.fechaEvento || (a.tags?.[0] ?? '').toLowerCase().includes('evento');
+}
+
 export function formatFechaCorta(d: Date | null): string {
   if (!d) return '—';
   return d.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
@@ -45,7 +50,21 @@ export function toDateInput(d: Date): string {
 
 /** Exporta anuncios a CSV y dispara la descarga en el navegador. */
 export function exportarCSV(anuncios: Anuncio[]) {
-  const header = ['id', 'titulo', 'estado', 'prioridad', 'audiencias', 'likes', 'fecha', 'publicarEn', 'creadoEn'];
+  const header = [
+    'id',
+    'titulo',
+    'estado',
+    'prioridad',
+    'audiencias',
+    'likes',
+    'guardados',
+    'agendados',
+    'fecha',
+    'fechaEvento',
+    'lugar',
+    'publicarEn',
+    'creadoEn',
+  ];
   const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const rows = anuncios.map((a) =>
     [
@@ -55,7 +74,11 @@ export function exportarCSV(anuncios: Anuncio[]) {
       a.prioridad,
       a.audiencias.join(' | '),
       a.likes ?? 0,
+      a.guardados ?? 0,
+      a.agendados ?? 0,
       toDate(a.fecha)?.toISOString() ?? '',
+      toDate(a.fechaEvento)?.toISOString() ?? '',
+      a.lugar ?? '',
       toDate(a.publicarEn)?.toISOString() ?? '',
       toDate(a.creadoEn)?.toISOString() ?? '',
     ]
@@ -70,4 +93,3 @@ export function exportarCSV(anuncios: Anuncio[]) {
   link.click();
   URL.revokeObjectURL(url);
 }
-

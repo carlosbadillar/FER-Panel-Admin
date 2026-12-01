@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Download, Plus } from 'lucide-react';
 import AnnouncementTable from '@/components/metrics/AnnouncementTable';
 import AnuncioForm from '@/components/anuncios/AnuncioForm';
@@ -8,7 +9,9 @@ import { useAnuncios } from '@/hooks/useAnuncios';
 import { exportarCSV } from '@/lib/anuncioUtils';
 import type { Anuncio } from '@/types';
 
-export default function AnunciosPage() {
+function AnunciosContent() {
+  const searchParams = useSearchParams();
+  const qInicial = searchParams.get('q') ?? '';
   // null = cerrado, 'nuevo' = crear, Anuncio = editar
   const [formState, setFormState] = useState<null | 'nuevo' | Anuncio>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -56,7 +59,7 @@ export default function AnunciosPage() {
         </div>
       )}
 
-      <AnnouncementTable onEdit={(a) => setFormState(a)} />
+      <AnnouncementTable key={qInicial} initialSearch={qInicial} onEdit={(a) => setFormState(a)} />
 
       {formState !== null && (
         <AnuncioForm
@@ -70,3 +73,10 @@ export default function AnunciosPage() {
   );
 }
 
+export default function AnunciosPage() {
+  return (
+    <Suspense fallback={<p className="text-sm text-gray-400">Cargando…</p>}>
+      <AnunciosContent />
+    </Suspense>
+  );
+}

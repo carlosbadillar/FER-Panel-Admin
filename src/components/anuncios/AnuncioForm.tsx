@@ -1,13 +1,16 @@
 'use client';
 
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { CalendarClock, ImageIcon, Plus, Save, Send, Trash2, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import { Bell, CalendarClock, FileText, ImageIcon, Loader2, Paperclip, Plus, Save, Send, Trash2, Upload, X } from 'lucide-react';
 import clsx from 'clsx';
 import { useAuth } from '@/context/AuthContext';
 import { actualizarAnuncio, crearAnuncio, type AnuncioInput } from '@/services/anuncios';
+import { solicitarNotificacion } from '@/services/notificaciones';
+import { borrarArchivo, formatBytes, subirAdjunto, subirImagen, MAX_ARCHIVO_MB } from '@/services/storage';
 import { isProgramado, toDate, toDateInput, toDatetimeLocal } from '@/lib/anuncioUtils';
-import { AUDIENCIAS, type Anuncio, type Audiencia, type Prioridad } from '@/types';
+import { AUDIENCIAS, type Adjunto, type Anuncio, type Audiencia, type Prioridad } from '@/types';
 import type { Timestamp } from 'firebase/firestore';
+import type { UploadTask } from 'firebase/storage';
 
 // Límites alineados con firestore.rules → anuncioValido()
 const MAX_TITULO = 120;
@@ -15,6 +18,7 @@ const MAX_RESUMEN = 300;
 const MAX_DESCRIPCION = 10000;
 const MAX_TAGS = 10;
 const MAX_IMAGENES = 10;
+const MAX_ADJUNTOS = 10;
 const MAX_LUGAR = 200;
 
 function aDatetimeLocal(ts: Timestamp | null | undefined) {
@@ -82,6 +86,97 @@ export default function AnuncioForm({ anuncio, onClose, onSaved }: Props) {
   const [fechaEvento, setFechaEvento] = useState(aDatetimeLocal(anuncio?.fechaEvento));
   const [fechaFin, setFechaFin] = useState(aDatetimeLocal(anuncio?.fechaFin));
   const [lugar, setLugar] = useState(anuncio?.lugar ?? '');
+  const [adjuntos, setAdjuntos] = useState<Adjunto[]>(anuncio?.adjuntos ?? []);
+  const [enviarPush, setEnviarPush] = useState(true);
+  const [subiendo, setSubiendo] = useState<string | null>(null);
+  const tareaSubidaRef = useRef<UploadTask | null>(null);
+  // Archivos subidos en esta sesión del formulario: si se cancela, se borran de Storage
+  const subidosRef = useRef<string[]>([]);
+  const guardadoRef = useRef(false);
+  const inputPrincipalRef = useRef<HTMLInputElement>(null);
+  const inputGaleriaRef = useRef<HTMLInputElement>(null);
+  const inputAdjuntoRef = useRef<HTMLInputElement>(null);
+
+  function cancelarSubida() {
+    tareaSubidaRef.current?.cancel();
+    tareaSubidaRef.current = null;
+    setSubiendo(null);
+  }
+
+  // Al desmontar sin guardar, limpia los adjuntos huérfanos
+  useEffect(
+    () => () => {
+      tareaSubidaRef.current?.cancel();
+      if (!guardadoRef.current) subidosRef.current.forEach((p) => borrarArchivo(p));
+    },
+    []
+  );
+
+  async function onSubirPrincipal(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setError(null);
+    setSubiendo('Comprimiendo y subiendo imagen…');
+    try {
+      setImagenPrincipal(await subirImagen(file, (t) => (tareaSubidaRef.current = t)));
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      tareaSubidaRef.current = null;
+      setSubiendo(null);
+    }
+  }
+
+  async function onSubirGaleria(e: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (!files.length) return;
+    if (imagenes.length + files.length > MAX_IMAGENES) return setError(`Máximo ${MAX_IMAGENES} imágenes.`);
+    setError(null);
+    try {
+      for (const [i, f] of files.entries()) {
+        setSubiendo(`Subiendo imagen ${i + 1} de ${files.length}…`);
+        const url = await subirImagen(f, (t) => (tareaSubidaRef.current = t));
+        setImagenes((prev) => [...prev, url]);
+      }
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      tareaSubidaRef.current = null;
+      setSubiendo(null);
+    }
+  }
+
+  async function onSubirAdjuntos(e: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (!files.length) return;
+    if (adjuntos.length + files.length > MAX_ADJUNTOS) return setError(`Máximo ${MAX_ADJUNTOS} adjuntos.`);
+    setError(null);
+    try {
+      for (const [i, f] of files.entries()) {
+        setSubiendo(`Subiendo «${f.name}» (${i + 1}/${files.length})…`);
+        const adj = await subirAdjunto(f, (t) => (tareaSubidaRef.current = t));
+        subidosRef.current.push(adj.path);
+        setAdjuntos((prev) => [...prev, adj]);
+      }
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      tareaSubidaRef.current = null;
+      setSubiendo(null);
+    }
+  }
+
+  function quitarAdjunto(adj: Adjunto) {
+    setAdjuntos((prev) => prev.filter((a) => a.path !== adj.path));
+    // Si se subió en esta sesión, se borra ya; si era previo, se borra hasta guardar.
+    if (subidosRef.current.includes(adj.path)) {
+      borrarArchivo(adj.path);
+      subidosRef.current = subidosRef.current.filter((p) => p !== adj.path);
+    }
+  }
 
   // Cerrar con Escape
   useEffect(() => {
@@ -187,6 +282,7 @@ export default function AnuncioForm({ anuncio, onClose, onSaved }: Props) {
       fechaEvento: esEvento ? new Date(fechaEvento) : null,
       fechaFin: esEvento && fechaFin ? new Date(fechaFin) : null,
       lugar: esEvento && lugar.trim() ? lugar.trim() : null,
+      adjuntos,
     };
 
     setSaving(true);
@@ -195,9 +291,24 @@ export default function AnuncioForm({ anuncio, onClose, onSaved }: Props) {
       const programarDate = modo === 'programar' ? new Date(publicarEn) : undefined;
       if (editando && anuncio) {
         await actualizarAnuncio(anuncio.id, input, programarDate);
+        // Adjuntos que existían antes y se quitaron: ahora sí se borran de Storage
+        const vigentes = new Set(adjuntos.map((a) => a.path));
+        (anuncio.adjuntos ?? []).filter((a) => !vigentes.has(a.path)).forEach((a) => borrarArchivo(a.path));
+        guardadoRef.current = true;
         onSaved?.(anuncio.id, anuncio.estado === 'publicado');
       } else {
-        const id = await crearAnuncio(input, user.uid, modo !== 'borrador', programarDate);
+        const id = await crearAnuncio(input, user.uid, modo !== 'borrador', programarDate, enviarPush);
+        guardadoRef.current = true;
+        if (modo !== 'borrador' && enviarPush) {
+          // También deja registro en `notificaciones` (no bloquea si las reglas aún no se despliegan)
+          await solicitarNotificacion({
+            titulo: input.titulo,
+            cuerpo: input.resumen || input.descripcion.slice(0, 140),
+            anuncioId: id,
+            audiencias,
+            programadaPara: programarDate ?? null,
+          }).catch((err) => console.warn('[FER Conecta] Historial push opcional:', err?.message));
+        }
         onSaved?.(id, modo === 'ahora');
       }
       onClose();
@@ -411,16 +522,31 @@ export default function AnuncioForm({ anuncio, onClose, onSaved }: Props) {
 
           {/* Imágenes */}
           <div className="rounded-xl border border-gray-100 p-4 space-y-4">
-            <p className="text-sm font-semibold text-gray-700 flex items-center gap-2">
-              <ImageIcon className="w-4 h-4 text-gray-400" /> Imágenes (URLs https)
-            </p>
-            <Field label="Imagen principal">
-              <input
-                value={imagenPrincipal}
-                onChange={(e) => setImagenPrincipal(e.target.value)}
-                placeholder="https://…/portada.jpg"
-                className="input"
-              />
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                <ImageIcon className="w-4 h-4 text-gray-400" /> Imágenes
+              </p>
+              <span className="text-xs text-gray-400">Se comprimen automáticamente · máx. {MAX_ARCHIVO_MB} MB</span>
+            </div>
+            <input ref={inputPrincipalRef} type="file" accept="image/*" hidden onChange={onSubirPrincipal} />
+            <input ref={inputGaleriaRef} type="file" accept="image/*" multiple hidden onChange={onSubirGaleria} />
+            <Field label="Imagen principal" hint="Sube un archivo o pega una URL https.">
+              <div className="flex gap-2">
+                <input
+                  value={imagenPrincipal}
+                  onChange={(e) => setImagenPrincipal(e.target.value)}
+                  placeholder="https://…/portada.jpg"
+                  className="input"
+                />
+                <button
+                  type="button"
+                  disabled={!!subiendo}
+                  onClick={() => inputPrincipalRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-3 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-gray-50 whitespace-nowrap disabled:opacity-50"
+                >
+                  <Upload className="w-4 h-4" /> Subir
+                </button>
+              </div>
             </Field>
             {imagenPrincipal && isUrl(imagenPrincipal) && (
               // eslint-disable-next-line @next/next/no-img-element
@@ -435,21 +561,74 @@ export default function AnuncioForm({ anuncio, onClose, onSaved }: Props) {
                   placeholder="https://…/foto.jpg"
                   className="input"
                 />
-                <button type="button" onClick={agregarImagen} className="px-3 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50">
+                <button type="button" onClick={agregarImagen} title="Agregar URL" className="px-3 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50">
                   <Plus className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  disabled={!!subiendo}
+                  onClick={() => inputGaleriaRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-3 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-gray-50 whitespace-nowrap disabled:opacity-50"
+                >
+                  <Upload className="w-4 h-4" /> Subir
                 </button>
               </div>
             </Field>
             {imagenes.length > 0 && (
-              <ul className="space-y-1">
+              <div className="grid grid-cols-5 gap-2">
                 {imagenes.map((url, i) => (
-                  <li key={`${url}-${i}`} className="flex items-center gap-2 text-xs text-gray-600">
-                    <span className="flex-1 truncate">{url}</span>
+                  <div key={`${url}-${i}`} className="relative group">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={url} alt="" className="h-16 w-full object-cover rounded-lg border" />
                     <button
                       type="button"
                       onClick={() => setImagenes((prev) => prev.filter((_, idx) => idx !== i))}
-                      className="p-1 text-gray-400 hover:text-red-600"
+                      className="absolute top-1 right-1 p-1 rounded bg-white/90 text-gray-500 hover:text-red-600 opacity-0 group-hover:opacity-100 transition"
                     >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Adjuntos (Cloud Storage) */}
+          <div className="rounded-xl border border-gray-100 p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                <Paperclip className="w-4 h-4 text-gray-400" /> Archivos adjuntos
+                <span className="text-xs font-normal text-gray-400">{adjuntos.length}/{MAX_ADJUNTOS}</span>
+              </p>
+              <input
+                ref={inputAdjuntoRef}
+                type="file"
+                accept="application/pdf,image/*"
+                multiple
+                hidden
+                onChange={onSubirAdjuntos}
+              />
+              <button
+                type="button"
+                disabled={!!subiendo || adjuntos.length >= MAX_ADJUNTOS}
+                onClick={() => inputAdjuntoRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-50"
+              >
+                <Upload className="w-4 h-4" /> Subir PDF / imagen
+              </button>
+            </div>
+            {adjuntos.length === 0 ? (
+              <p className="text-xs text-gray-400">Convocatorias, formatos, reglamentos… (PDF o imagen, máx. {MAX_ARCHIVO_MB} MB c/u)</p>
+            ) : (
+              <ul className="divide-y divide-gray-50">
+                {adjuntos.map((a) => (
+                  <li key={a.path} className="flex items-center gap-3 py-2 text-sm">
+                    <FileText className="w-4 h-4 text-red-500 flex-shrink-0" />
+                    <a href={a.url} target="_blank" rel="noopener noreferrer" className="flex-1 truncate text-gray-700 hover:text-fer-blue">
+                      {a.nombre}
+                    </a>
+                    <span className="text-xs text-gray-400">{formatBytes(a.tamano)}</span>
+                    <button type="button" onClick={() => quitarAdjunto(a)} className="p-1 text-gray-400 hover:text-red-600">
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </li>
@@ -457,6 +636,21 @@ export default function AnuncioForm({ anuncio, onClose, onSaved }: Props) {
               </ul>
             )}
           </div>
+
+          {subiendo && (
+            <div className="flex items-center justify-between gap-2 rounded-lg bg-blue-50 px-4 py-2.5 text-sm text-fer-blue">
+              <span className="flex items-center gap-2">
+                <Loader2 className="w-4 h-4 animate-spin" /> {subiendo}
+              </span>
+              <button
+                type="button"
+                onClick={cancelarSubida}
+                className="text-xs font-semibold underline hover:text-fer-blue-dark"
+              >
+                Cancelar
+              </button>
+            </div>
+          )}
 
           {/* Autor */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
@@ -507,6 +701,27 @@ export default function AnuncioForm({ anuncio, onClose, onSaved }: Props) {
                   />
                 </Field>
               )}
+              {!editando && modo !== 'borrador' && (
+                <label className="flex items-start gap-3 text-sm text-gray-700 cursor-pointer select-none pt-1">
+                  <input
+                    type="checkbox"
+                    checked={enviarPush}
+                    onChange={(e) => setEnviarPush(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 rounded border-gray-300 text-fer-blue focus:ring-fer-blue"
+                  />
+                  <span>
+                    <span className="font-medium flex items-center gap-1.5">
+                      <Bell className="w-4 h-4 text-gray-400" /> Enviar notificación push
+                    </span>
+                    <span className="block text-xs text-gray-400">
+                      {modo === 'programar'
+                        ? 'Se enviará automáticamente a la hora programada.'
+                        : 'Se envía al publicar.'}{' '}
+                      Destino: {audiencias.map((a) => AUDIENCIA_LABEL[a]).join(' y ') || '—'}
+                    </span>
+                  </span>
+                </label>
+              )}
             </div>
           )}
 
@@ -529,7 +744,7 @@ export default function AnuncioForm({ anuncio, onClose, onSaved }: Props) {
           </button>
           <button
             type="submit"
-            disabled={saving}
+            disabled={saving || !!subiendo}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-fer-blue hover:bg-fer-blue-dark text-white text-sm font-semibold shadow-sm transition disabled:opacity-50"
           >
             {modo === 'borrador' || editando ? <Save className="w-4 h-4" /> : <Send className="w-4 h-4" />}

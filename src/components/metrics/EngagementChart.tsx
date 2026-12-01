@@ -17,17 +17,21 @@ function CustomTooltip({ active, payload, label }: TooltipProps<number, string>)
   const p = payload[0]?.payload as SemanaPunto | undefined;
   return (
     <div className="bg-slate-800 text-white rounded-xl px-4 py-3 shadow-xl text-sm">
-      <p className="font-semibold mb-1">
+      <p className="font-semibold mb-1.5">
         {label} <span className="font-normal text-slate-400">· {p?.rango}</span>
       </p>
-      <div className="space-y-1">
+      <div className="space-y-1 text-xs">
         <div className="flex items-center gap-2">
           <span className="w-2 h-2 bg-blue-400 rounded-full" />
           {p?.likes.toLocaleString('es-MX')} likes
         </div>
         <div className="flex items-center gap-2">
+          <span className="w-2 h-2 bg-amber-400 rounded-full" />
+          {p?.guardados.toLocaleString('es-MX')} guardados
+        </div>
+        <div className="flex items-center gap-2">
           <span className="w-2 h-2 bg-emerald-400 rounded-full" />
-          {p?.publicados} anuncios publicados
+          {p?.agendados.toLocaleString('es-MX')} eventos agendados ({p?.publicados} pub.)
         </div>
       </div>
     </div>
@@ -35,25 +39,31 @@ function CustomTooltip({ active, payload, label }: TooltipProps<number, string>)
 }
 
 export default function EngagementChart({ data }: { data: SemanaPunto[] }) {
-  const vacio = data.every((d) => d.likes === 0 && d.publicados === 0);
+  const vacio = data.every(
+    (d) => d.likes === 0 && d.guardados === 0 && d.agendados === 0 && d.publicados === 0
+  );
 
   return (
     <div className="bg-white rounded-xl border border-gray-100 p-6">
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
         <div>
-          <h3 className="text-lg font-semibold text-gray-900">Tendencia de Engagement</h3>
+          <h3 className="text-lg font-semibold text-gray-900">Tendencia de Interacciones</h3>
           <p className="text-sm text-gray-400 mt-0.5">
-            Likes y anuncios publicados por semana durante las últimas 4 semanas
+            Likes, guardados y eventos agendados durante las últimas 4 semanas
           </p>
         </div>
-        <div className="flex items-center gap-4 text-xs text-gray-500">
+        <div className="flex flex-wrap items-center gap-4 text-xs text-gray-500">
           <span className="flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 bg-blue-600 rounded-full" />
             Likes
           </span>
           <span className="flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 bg-amber-500 rounded-full" />
+            Guardados
+          </span>
+          <span className="flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full" />
-            Anuncios publicados
+            Eventos agendados
           </span>
         </div>
       </div>
@@ -62,7 +72,7 @@ export default function EngagementChart({ data }: { data: SemanaPunto[] }) {
         {vacio && (
           <div className="absolute inset-0 z-10 flex items-center justify-center">
             <p className="rounded-lg bg-white/90 px-4 py-2 text-sm text-gray-400 border border-gray-100">
-              Aún no hay publicaciones en las últimas 4 semanas
+              Aún no hay interacciones registradas en las últimas 4 semanas
             </p>
           </div>
         )}
@@ -73,7 +83,11 @@ export default function EngagementChart({ data }: { data: SemanaPunto[] }) {
                 <stop offset="0%" stopColor="#2563EB" stopOpacity={0.18} />
                 <stop offset="100%" stopColor="#2563EB" stopOpacity={0} />
               </linearGradient>
-              <linearGradient id="gPub" x1="0" y1="0" x2="0" y2="1">
+              <linearGradient id="gSaved" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#F59E0B" stopOpacity={0.16} />
+                <stop offset="100%" stopColor="#F59E0B" stopOpacity={0} />
+              </linearGradient>
+              <linearGradient id="gAgend" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="#10B981" stopOpacity={0.18} />
                 <stop offset="100%" stopColor="#10B981" stopOpacity={0} />
               </linearGradient>
@@ -97,11 +111,11 @@ export default function EngagementChart({ data }: { data: SemanaPunto[] }) {
                 );
               }}
             />
-            <YAxis yAxisId="likes" axisLine={false} tickLine={false} allowDecimals={false} tick={{ fontSize: 12, fill: '#94a3b8' }} width={40} />
-            <YAxis yAxisId="pub" orientation="right" axisLine={false} tickLine={false} allowDecimals={false} tick={{ fontSize: 12, fill: '#94a3b8' }} width={30} />
+            <YAxis axisLine={false} tickLine={false} allowDecimals={false} tick={{ fontSize: 12, fill: '#94a3b8' }} width={40} />
             <Tooltip content={<CustomTooltip />} />
-            <Area yAxisId="likes" type="monotone" dataKey="likes" stroke="#2563EB" strokeWidth={2.5} fill="url(#gLikes)" dot={{ r: 4, fill: '#fff', stroke: '#2563EB', strokeWidth: 2 }} />
-            <Area yAxisId="pub" type="monotone" dataKey="publicados" stroke="#10B981" strokeWidth={2.5} fill="url(#gPub)" dot={{ r: 4, fill: '#fff', stroke: '#10B981', strokeWidth: 2 }} />
+            <Area type="monotone" dataKey="likes" stroke="#2563EB" strokeWidth={2.5} fill="url(#gLikes)" dot={{ r: 4, fill: '#fff', stroke: '#2563EB', strokeWidth: 2 }} />
+            <Area type="monotone" dataKey="guardados" stroke="#F59E0B" strokeWidth={2.5} fill="url(#gSaved)" dot={{ r: 4, fill: '#fff', stroke: '#F59E0B', strokeWidth: 2 }} />
+            <Area type="monotone" dataKey="agendados" stroke="#10B981" strokeWidth={2.5} fill="url(#gAgend)" dot={{ r: 4, fill: '#fff', stroke: '#10B981', strokeWidth: 2 }} />
           </AreaChart>
         </ResponsiveContainer>
       </div>

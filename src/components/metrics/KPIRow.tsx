@@ -1,5 +1,5 @@
 import KPICard from './KPICard';
-import { CalendarClock, Eye, Heart, Send } from 'lucide-react';
+import { Bookmark, CalendarCheck, Heart, Send } from 'lucide-react';
 import type { DashboardMetrics, Periodo } from '@/lib/metrics';
 
 interface Props {
@@ -10,7 +10,7 @@ interface Props {
 
 function Delta({ actual, anterior }: { actual: number; anterior: number }) {
   const diff = actual - anterior;
-  if (diff === 0) return <span className="text-gray-400">sin cambio</span>;
+  if (diff === 0) return <span className="text-gray-400 text-xs">sin cambio</span>;
   const up = diff > 0;
   return (
     <span className={up ? 'badge-green' : 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-red-50 text-red-600'}>
@@ -32,39 +32,43 @@ export default function KPIRow({ m, periodo, loading }: Props) {
       >
         <div className="flex items-center gap-2 flex-wrap">
           <Delta actual={m.publicadosPeriodo} anterior={m.publicadosPeriodoAnterior} />
-          <span className="text-gray-400 text-xs">vs. {periodo} días anteriores</span>
+          <span className="text-gray-400 text-xs">
+            vs. {periodo}d · {m.visibles} visibles
+            {m.urgentes > 0 && <span className="text-red-500 font-medium"> · {m.urgentes} urg.</span>}
+          </span>
         </div>
-      </KPICard>
-
-      <KPICard
-        label="Visibles en la App"
-        value={v(m.visibles)}
-        icon={<Eye className="w-5 h-5 text-white" />}
-        iconBg="bg-fer-blue"
-      >
-        <span className="text-gray-400 text-xs">
-          {m.porAudiencia.becarios} becarios · {m.porAudiencia.aspirantes} aspirantes
-          {m.urgentes > 0 && <span className="text-red-500 font-medium"> · {m.urgentes} urgentes</span>}
-        </span>
       </KPICard>
 
       <KPICard
         label="Likes Recibidos"
         value={v(m.likesPeriodo.toLocaleString('es-MX'))}
         icon={<Heart className="w-5 h-5 text-white" />}
-        iconBg="bg-fer-blue"
+        iconBg="bg-rose-500"
       >
-        <span className="text-emerald-500 font-medium">{m.likesPromedio.toFixed(1)}</span>
+        <span className="text-emerald-600 font-medium">{m.likesPromedio.toFixed(1)}</span>
         <span className="text-gray-400 ml-1 text-xs">promedio por anuncio</span>
       </KPICard>
 
       <KPICard
-        label="Programados / Borradores"
-        value={v(`${m.programados} / ${m.borradores}`)}
-        icon={<CalendarClock className="w-5 h-5 text-white" />}
-        iconBg="bg-fer-blue"
+        label="Anuncios Guardados"
+        value={v(m.guardadosPeriodo.toLocaleString('es-MX'))}
+        icon={<Bookmark className="w-5 h-5 text-white" />}
+        iconBg="bg-amber-500"
       >
-        <span className="text-gray-400 text-xs">{m.archivados} archivados</span>
+        <span className="text-gray-400 text-xs">
+          {m.porAudiencia.becarios} becarios · {m.porAudiencia.aspirantes} aspirantes
+        </span>
+      </KPICard>
+
+      <KPICard
+        label="Eventos Agendados"
+        value={v(m.agendadosPeriodo.toLocaleString('es-MX'))}
+        icon={<CalendarCheck className="w-5 h-5 text-white" />}
+        iconBg="bg-emerald-500"
+      >
+        <span className="text-gray-400 text-xs">
+          {m.eventosProximos} próximos · {m.programados} prog. / {m.borradores} borr.
+        </span>
       </KPICard>
     </div>
   );

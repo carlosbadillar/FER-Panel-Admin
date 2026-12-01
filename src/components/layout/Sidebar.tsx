@@ -4,15 +4,21 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import {
+  Bell,
+  CalendarDays,
   Home,
-  Megaphone,
   LogOut,
+  Megaphone,
+  ShieldCheck,
 } from 'lucide-react';
 import clsx from 'clsx';
 
 const navItems = [
   { href: '/dashboard', label: 'Inicio', icon: Home },
   { href: '/dashboard/anuncios', label: 'Gestión de Anuncios', icon: Megaphone },
+  { href: '/dashboard/eventos', label: 'Eventos y Agenda', icon: CalendarDays },
+  { href: '/dashboard/notificaciones', label: 'Notificaciones Push', icon: Bell },
+  { href: '/dashboard/seguridad', label: 'Seguridad y Accesos', icon: ShieldCheck },
 ];
 
 function iniciales(nombre: string) {
@@ -50,8 +56,9 @@ export default function Sidebar() {
       <nav className="flex-1 px-3 mt-2 space-y-1">
         {navItems.map((item) => {
           const isActive =
-            pathname === item.href ||
-            (item.href !== '/dashboard' && pathname.startsWith(item.href));
+            item.href === '/dashboard'
+              ? pathname === '/dashboard'
+              : pathname.startsWith(item.href);
           const Icon = item.icon;
           return (
             <Link
@@ -81,7 +88,7 @@ export default function Sidebar() {
             </p>
             <span className="inline-flex items-center gap-1 text-xs text-emerald-400">
               <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full" />
-              Admin activo
+              {user?.adminVerificado ? 'Admin verificado' : 'Admin activo'}
             </span>
           </div>
         </div>

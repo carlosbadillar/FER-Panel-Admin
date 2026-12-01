@@ -32,3 +32,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# firebase functions
+/functions/node_modules/
+/functions/lib/
+firebase-debug*.log

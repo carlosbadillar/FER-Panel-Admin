@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Archive, CalendarClock, Heart, Pencil, Search, Send, Trash2, Users } from 'lucide-react';
+import { Archive, Bell, Bookmark, CalendarClock, CalendarPlus, Heart, Paperclip, Pencil, Search, Send, Trash2, Users } from 'lucide-react';
 import clsx from 'clsx';
 import { useAnuncios } from '@/hooks/useAnuncios';
 import {
@@ -9,6 +9,7 @@ import {
   eliminarAnuncio,
   publicarAnuncio,
 } from '@/services/anuncios';
+import { solicitarNotificacion } from '@/services/notificaciones';
 import { formatFechaCorta, formatFechaHora, isProgramado, isVisible, toDate } from '@/lib/anuncioUtils';
 import type { Anuncio, EstadoAnuncio } from '@/types';
 
@@ -61,6 +62,8 @@ interface Props {
   limit?: number;
   title?: string;
   subtitle?: string;
+  /** Búsqueda inicial (p. ej. desde el buscador del header: /dashboard/anuncios?q=...) */
+  initialSearch?: string;
 }
 
 export default function AnnouncementTable({
@@ -68,12 +71,14 @@ export default function AnnouncementTable({
   limit,
   title = 'Anuncios',
   subtitle = 'Comunicados oficiales para becarios y aspirantes',
+  initialSearch = '',
 }: Props) {
   const [activeTab, setActiveTab] = useState<Tab>('todos');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(initialSearch);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<Anuncio | null>(null);
+  const [pushEnviado, setPushEnviado] = useState(false);
 
   const { data, loading, error } = useAnuncios();
   const compact = typeof limit === 'number';
@@ -97,21 +102,34 @@ export default function AnnouncementTable({
 
   function handlePublicar(a: Anuncio) {
     const destino = a.audiencias.join(' y ');
-    if (!window.confirm(`El anuncio será visible para: ${destino}. ¿Publicar?`)) return;
+    if (!window.confirm(`El anuncio será visible y enviará push automático a: ${destino}. ¿Publicar?`)) return;
     run(a.id, async () => {
-      await publicarAnuncio(a.id);
-      setAviso(a); // recordatorio para mandar el push desde Firebase Messaging
+      await publicarAnuncio(a.id, a.titulo);
+      setPushEnviado(true);
+      setAviso(a);
+    });
+  }
+
+  function handleEnviarPush(a: Anuncio) {
+    run(a.id, async () => {
+      await solicitarNotificacion({
+        titulo: a.titulo,
+        cuerpo: a.resumen || a.descripcion.slice(0, 140),
+        anuncioId: a.id,
+        audiencias: a.audiencias,
+      });
+      setPushEnviado(true);
     });
   }
 
   function handleArchivar(a: Anuncio) {
     if (!window.confirm('El anuncio dejará de verse en la app. ¿Archivar?')) return;
-    run(a.id, () => archivarAnuncio(a.id));
+    run(a.id, () => archivarAnuncio(a.id, a.titulo));
   }
 
   function handleEliminar(a: Anuncio) {
     if (!window.confirm(`¿Eliminar «${a.titulo}» definitivamente? No se puede deshacer.`)) return;
-    run(a.id, () => eliminarAnuncio(a.id));
+    run(a.id, () => eliminarAnuncio(a));
   }
 
   return (
@@ -157,19 +175,21 @@ export default function AnnouncementTable({
         <div className="mx-6 mt-4 rounded-lg border border-emerald-100 bg-emerald-50 p-4 text-sm text-emerald-900">
           <p className="font-semibold">«{aviso.titulo}» ya es visible en la app.</p>
           <p className="mt-1">
-            Para avisar con una notificación, crea una campaña en Firebase → Messaging, tema{' '}
-            <strong>{aviso.audiencias.join(' y ')}</strong>, con el dato personalizado{' '}
-            <code className="font-mono">anuncioId</code> ={' '}
-            <code className="font-mono">{aviso.id}</code>.
+            {pushEnviado
+              ? `Notificación push automática encolada para ${aviso.audiencias.join(' y ')} (vía Worker + FCM).`
+              : `¿Quieres avisar a ${aviso.audiencias.join(' y ')} con una notificación push?`}
           </p>
           <div className="mt-2 flex gap-3">
-            <button
-              type="button"
-              className="font-medium underline"
-              onClick={() => navigator.clipboard.writeText(aviso.id)}
-            >
-              Copiar ID
-            </button>
+            {!pushEnviado && (
+              <button
+                type="button"
+                disabled={busyId === aviso.id}
+                className="inline-flex items-center gap-1.5 font-medium underline disabled:opacity-50"
+                onClick={() => handleEnviarPush(aviso)}
+              >
+                <Bell className="w-3.5 h-3.5" /> Enviar push ahora
+              </button>
+            )}
             <button type="button" className="font-medium underline" onClick={() => setAviso(null)}>
               Cerrar
             </button>
@@ -197,7 +217,7 @@ export default function AnnouncementTable({
                 Audiencia
               </th>
               <th className="text-center px-4 py-3 text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
-                Likes
+                Interacción
               </th>
               <th className="text-center px-4 py-3 text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
                 Estado
@@ -241,6 +261,16 @@ export default function AnnouncementTable({
                                 Destacado
                               </span>
                             )}
+                            {a.fechaEvento && (
+                              <span className="ml-2 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-emerald-700">
+                                Evento
+                              </span>
+                            )}
+                            {(a.adjuntos?.length ?? 0) > 0 && (
+                              <span title={`${a.adjuntos?.length} adjunto(s)`} className="ml-2 inline-flex items-center text-gray-400">
+                                <Paperclip className="w-3.5 h-3.5" />
+                              </span>
+                            )}
                           </p>
                           <p className="text-xs text-gray-400 mt-0.5 line-clamp-1">{a.resumen}</p>
                         </div>
@@ -255,11 +285,23 @@ export default function AnnouncementTable({
                         <span className="capitalize">{a.audiencias.join(', ')}</span>
                       </div>
                     </td>
-                    <td className="px-4 py-4 text-center">
-                      <span className="inline-flex items-center gap-1 text-sm text-gray-600">
-                        <Heart className="w-4 h-4 text-gray-400" />
-                        {(a.likes ?? 0).toLocaleString('es-MX')}
-                      </span>
+                    <td className="px-4 py-4">
+                      <div className="flex items-center justify-center gap-3 text-sm text-gray-600 whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1" title="Likes">
+                          <Heart className="w-4 h-4 text-rose-400" />
+                          {(a.likes ?? 0).toLocaleString('es-MX')}
+                        </span>
+                        <span className="inline-flex items-center gap-1" title="Guardados">
+                          <Bookmark className="w-4 h-4 text-amber-400" />
+                          {(a.guardados ?? 0).toLocaleString('es-MX')}
+                        </span>
+                        {a.fechaEvento && (
+                          <span className="inline-flex items-center gap-1" title="Agendados en calendario">
+                            <CalendarPlus className="w-4 h-4 text-emerald-500" />
+                            {(a.agendados ?? 0).toLocaleString('es-MX')}
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-4 py-4 text-center">
                       {isProgramado(a) ? (

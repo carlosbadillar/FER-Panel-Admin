@@ -8,6 +8,14 @@
         { "fieldPath": "audiencias", "arrayConfig": "CONTAINS" },
         { "fieldPath": "publicarEn", "order": "DESCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "notificaciones",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "estado", "order": "ASCENDING" },
+        { "fieldPath": "programadaPara", "order": "ASCENDING" }
+      ]
     }
   ],
   "fieldOverrides": []
