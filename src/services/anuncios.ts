@@ -29,6 +29,7 @@ export interface AnuncioInput {
   fechaFin: Date | null;
   lugar: string | null;
   adjuntos: Adjunto[];
+  segmentos: string[];
 }
 
 function campos(input: AnuncioInput) {
@@ -49,6 +50,7 @@ function campos(input: AnuncioInput) {
     fechaFin: input.fechaFin ? Timestamp.fromDate(input.fechaFin) : null,
     lugar: input.lugar,
     adjuntos: input.adjuntos,
+    segmentos: input.segmentos,
   };
 }
 

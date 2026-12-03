@@ -14,7 +14,7 @@ import {
 import clsx from 'clsx';
 import { useAnuncios } from '@/hooks/useAnuncios';
 import { useNotificaciones } from '@/hooks/useColecciones';
-import { reenviarPushAnuncio } from '@/services/anuncios';
+import SelectorSegmentos from '@/components/SelectorSegmentos';
 import { solicitarNotificacion } from '@/services/notificaciones';
 import { formatFechaHora, isProgramado, isVisible, toDate, toDatetimeLocal } from '@/lib/anuncioUtils';
 import { AUDIENCIAS, type Audiencia, type EstadoNotificacion } from '@/types';
@@ -47,6 +47,7 @@ export default function NotificacionesPage() {
   const [titulo, setTitulo] = useState('');
   const [cuerpo, setCuerpo] = useState('');
   const [audiencias, setAudiencias] = useState<Audiencia[]>(['becarios']);
+  const [segmentos, setSegmentos] = useState<string[]>([]);
   const [programar, setProgramar] = useState(false);
   const [fechaProg, setFechaProg] = useState(() =>
     toDatetimeLocal(new Date(Date.now() + 60 * 60 * 1000))
@@ -62,6 +63,7 @@ export default function NotificacionesPage() {
       setTitulo(encontrado.titulo);
       setCuerpo(encontrado.resumen || encontrado.descripcion.slice(0, 140));
       setAudiencias(encontrado.audiencias);
+      setSegmentos(encontrado.segmentos ?? []);
     }
   }
 
@@ -73,10 +75,18 @@ export default function NotificacionesPage() {
     setReenviandoId(id);
     setMensaje(null);
     try {
-      await reenviarPushAnuncio(id, nombre);
+      const a = anuncios.find((x) => x.id === id);
+      if (!a) return;
+      await solicitarNotificacion({
+        titulo: a.titulo,
+        cuerpo: a.resumen || a.descripcion.slice(0, 140),
+        anuncioId: id,
+        audiencias: a.audiencias,
+        segmentos: a.segmentos,
+      });
       setMensaje({
         tipo: 'ok',
-        texto: `«${nombre}» marcado en cola (notificado: false). El Worker despachará el push en breve.`,
+        texto: `«${nombre}» en cola; el Worker enviará el push en un momento.`,
       });
     } catch (err) {
       setMensaje({
@@ -106,29 +116,18 @@ export default function NotificacionesPage() {
 
     setEnviando(true);
     try {
-      // Si está vinculado a un anuncio publicado y es inmediato, activa el Worker real sobre ese anuncio
-      if (anuncioId && !fechaDestino) {
-        await reenviarPushAnuncio(anuncioId, titulo);
-      }
-      // Y registra también la campaña en `notificaciones` (para historial / Cloud Functions)
       await solicitarNotificacion({
         titulo,
         cuerpo,
         anuncioId: anuncioId || null,
         audiencias,
+        segmentos: audiencias.includes('becarios') ? segmentos : [],
         programadaPara: fechaDestino,
-      }).catch((err) => {
-        if (!anuncioId) throw err;
-        console.warn('[FER Conecta] Historial notificaciones pendiente de reglas:', err?.message);
       });
 
       setMensaje({
         tipo: 'ok',
-        texto: fechaDestino
-          ? 'Campaña programada correctamente.'
-          : anuncioId
-            ? 'Push activado: el Worker enviará la alerta con enlace directo al anuncio.'
-            : 'Campaña registrada en cola de Firebase Cloud Messaging.',
+        texto: fechaDestino ? 'Campaña programada.' : 'En cola; el Worker la enviará en un momento.',
       });
       if (!anuncioId) {
         setTitulo('');
@@ -252,6 +251,10 @@ export default function NotificacionesPage() {
               ))}
             </div>
           </div>
+
+          {audiencias.includes('becarios') && (
+            <SelectorSegmentos valor={segmentos} onChange={setSegmentos} />
+          )}
 
           <div className="pt-1 space-y-3">
             <label className="flex items-center gap-2.5 text-sm text-gray-700 cursor-pointer select-none">

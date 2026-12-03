@@ -117,6 +117,7 @@ export default function AnnouncementTable({
         cuerpo: a.resumen || a.descripcion.slice(0, 140),
         anuncioId: a.id,
         audiencias: a.audiencias,
+        segmentos: a.segmentos,
       });
       setPushEnviado(true);
     });

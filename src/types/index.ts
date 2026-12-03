@@ -45,6 +45,7 @@ export interface Anuncio {
   guardados?: number;
   agendados?: number;
   adjuntos?: Adjunto[];
+  segmentos?: string[];
 }
 
 export interface AuthUser {
@@ -74,6 +75,7 @@ export interface Notificacion {
   creadoEn: Timestamp;
   enviadoEn?: Timestamp | null;
   error?: string | null;
+  segmentos?: string[];
 }
 
 export type AccionAuditoria =

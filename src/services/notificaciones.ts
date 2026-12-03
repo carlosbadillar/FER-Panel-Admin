@@ -10,13 +10,9 @@ export interface NotificacionInput {
   audiencias: Audiencia[];
   /** Si viene una fecha futura, la Cloud Function la envía en ese momento. */
   programadaPara?: Date | null;
+  segmentos?: string[];
 }
 
-/**
- * Crea una solicitud de push en `notificaciones`.
- * La Cloud Function `enviarNotificacion` (functions/src/index.ts) la detecta y la envía
- * por Firebase Cloud Messaging a los temas `becarios` / `aspirantes`.
- */
 export async function solicitarNotificacion(input: NotificacionInput): Promise<string> {
   const user = auth.currentUser;
   if (!user) throw new Error('Tu sesión expiró.');
@@ -33,6 +29,7 @@ export async function solicitarNotificacion(input: NotificacionInput): Promise<s
     creadoEn: serverTimestamp(),
     enviadoEn: null,
     error: null,
+    segmentos: input.segmentos ?? [],
   });
   registrarAuditoria(
     'notificar',

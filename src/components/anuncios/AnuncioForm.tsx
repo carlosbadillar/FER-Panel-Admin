@@ -5,7 +5,7 @@ import { Bell, CalendarClock, FileText, ImageIcon, Loader2, Paperclip, Plus, Sav
 import clsx from 'clsx';
 import { useAuth } from '@/context/AuthContext';
 import { actualizarAnuncio, crearAnuncio, type AnuncioInput } from '@/services/anuncios';
-import { solicitarNotificacion } from '@/services/notificaciones';
+import SelectorSegmentos from '@/components/SelectorSegmentos';
 import { borrarArchivo, formatBytes, subirAdjunto, subirImagen, MAX_ARCHIVO_MB } from '@/services/storage';
 import { isProgramado, toDate, toDateInput, toDatetimeLocal } from '@/lib/anuncioUtils';
 import { AUDIENCIAS, type Adjunto, type Anuncio, type Audiencia, type Prioridad } from '@/types';
@@ -88,6 +88,7 @@ export default function AnuncioForm({ anuncio, onClose, onSaved }: Props) {
   const [lugar, setLugar] = useState(anuncio?.lugar ?? '');
   const [adjuntos, setAdjuntos] = useState<Adjunto[]>(anuncio?.adjuntos ?? []);
   const [enviarPush, setEnviarPush] = useState(true);
+  const [segmentos, setSegmentos] = useState<string[]>(anuncio?.segmentos ?? []);
   const [subiendo, setSubiendo] = useState<string | null>(null);
   const tareaSubidaRef = useRef<UploadTask | null>(null);
   // Archivos subidos en esta sesión del formulario: si se cancela, se borran de Storage
@@ -276,6 +277,7 @@ export default function AnuncioForm({ anuncio, onClose, onSaved }: Props) {
       autor: autor.trim() || 'Fundación Esposos Rodríguez',
       autorFotoUrl: autorFotoUrl.trim() || null,
       audiencias,
+      segmentos: audiencias.includes('becarios') ? segmentos : [],
       prioridad,
       imagenPrincipal: imagenPrincipal.trim() || null,
       imagenesSecundarias: imagenes,
@@ -299,16 +301,6 @@ export default function AnuncioForm({ anuncio, onClose, onSaved }: Props) {
       } else {
         const id = await crearAnuncio(input, user.uid, modo !== 'borrador', programarDate, enviarPush);
         guardadoRef.current = true;
-        if (modo !== 'borrador' && enviarPush) {
-          // También deja registro en `notificaciones` (no bloquea si las reglas aún no se despliegan)
-          await solicitarNotificacion({
-            titulo: input.titulo,
-            cuerpo: input.resumen || input.descripcion.slice(0, 140),
-            anuncioId: id,
-            audiencias,
-            programadaPara: programarDate ?? null,
-          }).catch((err) => console.warn('[FER Conecta] Historial push opcional:', err?.message));
-        }
         onSaved?.(id, modo === 'ahora');
       }
       onClose();
@@ -418,6 +410,9 @@ export default function AnuncioForm({ anuncio, onClose, onSaved }: Props) {
                 ))}
               </div>
             </Field>
+            {audiencias.includes('becarios') && (
+              <SelectorSegmentos valor={segmentos} onChange={setSegmentos} />
+            )}
             <Field label="Prioridad">
               <div className="flex gap-2">
                 {(['normal', 'urgente'] as Prioridad[]).map((p) => (
@@ -783,4 +778,3 @@ function Field({
     </div>
   );
 }
-
