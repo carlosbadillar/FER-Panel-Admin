@@ -42,8 +42,8 @@ export default function Sidebar() {
   return (
     <aside className="fixed left-0 top-0 bottom-0 w-[260px] bg-sidebar flex flex-col z-50">
       {/* Logo */}
-      <div className="px-4 pt-5 pb-4 border-b border-slate-800/80">
-        <div className="w-full rounded-xl bg-[#1B3B82] py-2.5 px-3 flex items-center justify-center ring-1 ring-white/10 shadow-sm">
+      <div className="px-4 pt-5 pb-4 border-b border-white/15">
+        <div className="w-full py-2.5 px-3 flex items-center justify-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/logo-fer.png"
@@ -51,7 +51,7 @@ export default function Sidebar() {
             className="h-20 w-auto object-contain"
           />
         </div>
-        <p className="text-center text-gray-400 text-xs mt-2.5 font-medium tracking-wide">
+        <p className="text-center text-blue-100 text-xs mt-2.5 font-medium tracking-wide">
           FER Conecta · Panel Administrador
         </p>
       </div>
@@ -81,7 +81,7 @@ export default function Sidebar() {
       </nav>
 
       {/* Admin Profile */}
-      <div className="px-4 pb-4 border-t border-slate-700/50 pt-4 mt-auto">
+      <div className="px-4 pb-4 border-t border-white/15 pt-4 mt-auto">
         <div className="flex items-center gap-3 mb-3">
           <div className="w-9 h-9 bg-emerald-500 rounded-full flex items-center justify-center text-white text-sm font-semibold flex-shrink-0">
             {iniciales(nombre)}
@@ -96,7 +96,7 @@ export default function Sidebar() {
             </span>
           </div>
         </div>
-        <div className="flex items-center gap-4 text-xs text-gray-400">
+        <div className="flex items-center gap-4 text-xs text-blue-100">
           <button
             type="button"
             onClick={signOut}

@@ -21,10 +21,10 @@
     @apply flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors duration-150;
   }
   .nav-item-active {
-    @apply bg-sidebar-active text-white border-l-2 border-fer-blue;
+    @apply bg-sidebar-active text-white border-l-2 border-white;
   }
   .nav-item-inactive {
-    @apply text-gray-400 hover:text-white hover:bg-sidebar-hover;
+    @apply text-blue-100 hover:text-white hover:bg-sidebar-hover;
   }
   .badge-green {
     @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-600;

@@ -10,9 +10,9 @@ const config: Config = {
     extend: {
       colors: {
         sidebar: {
-          DEFAULT: '#0F172A',
-          hover: '#1E293B',
-          active: '#1E293B',
+          DEFAULT: '#1A3989',
+          hover: '#2A4A9C',
+          active: '#2A4A9C',
         },
         fer: {
           blue: '#2563EB',
