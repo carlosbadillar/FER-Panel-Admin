@@ -112,8 +112,9 @@ export interface ReporteApp {
   contacto?: string;
   tipoUsuario?: string;
   dispositivo?: string;
-  fecha?: Timestamp;
+  fecha?: Timestamp | string;
   timestampMillis?: number;
+  resuelto?: boolean;
 }
 
 export interface KPIMetric {

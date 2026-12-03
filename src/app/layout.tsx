@@ -3,9 +3,12 @@ import { AuthProvider } from '@/context/AuthContext';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'FER - Panel Administrador',
+  title: 'FER Conecta - Panel Administrador',
   description:
     'Panel de administración de la Fundación Esposos Rodríguez',
+  icons: {
+    icon: '/logo-fer.png',
+  },
 };
 
 export default function RootLayout({

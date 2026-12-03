@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Bell, LogOut, Search, ShieldCheck, User, X } from 'lucide-react';
+import { LogOut, Search, ShieldCheck, User, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 
 export default function Header() {
@@ -59,15 +59,6 @@ export default function Header() {
             <Search className="w-5 h-5" />
           </button>
         )}
-
-        <Link
-          href="/dashboard/notificaciones"
-          title="Centro de Notificaciones Push"
-          className="relative p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition"
-        >
-          <Bell className="w-5 h-5" />
-          <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-fer-blue rounded-full" />
-        </Link>
 
         <div className="relative">
           <button

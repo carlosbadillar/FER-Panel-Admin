@@ -22,7 +22,7 @@ function CustomTooltip({ active, payload, label }: TooltipProps<number, string>)
       </p>
       <div className="space-y-1 text-xs">
         <div className="flex items-center gap-2">
-          <span className="w-2 h-2 bg-blue-400 rounded-full" />
+          <span className="w-2 h-2 bg-rose-400 rounded-full" />
           {p?.likes.toLocaleString('es-MX')} likes
         </div>
         <div className="flex items-center gap-2">
@@ -54,7 +54,7 @@ export default function EngagementChart({ data }: { data: SemanaPunto[] }) {
         </div>
         <div className="flex flex-wrap items-center gap-4 text-xs text-gray-500">
           <span className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 bg-blue-600 rounded-full" />
+            <span className="w-2.5 h-2.5 bg-rose-500 rounded-full" />
             Likes
           </span>
           <span className="flex items-center gap-1.5">
@@ -80,8 +80,8 @@ export default function EngagementChart({ data }: { data: SemanaPunto[] }) {
           <AreaChart data={data} margin={{ top: 5, right: 20, left: 0, bottom: 30 }}>
             <defs>
               <linearGradient id="gLikes" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#2563EB" stopOpacity={0.18} />
-                <stop offset="100%" stopColor="#2563EB" stopOpacity={0} />
+                <stop offset="0%" stopColor="#F43F5E" stopOpacity={0.18} />
+                <stop offset="100%" stopColor="#F43F5E" stopOpacity={0} />
               </linearGradient>
               <linearGradient id="gSaved" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="#F59E0B" stopOpacity={0.16} />
@@ -113,7 +113,7 @@ export default function EngagementChart({ data }: { data: SemanaPunto[] }) {
             />
             <YAxis axisLine={false} tickLine={false} allowDecimals={false} tick={{ fontSize: 12, fill: '#94a3b8' }} width={40} />
             <Tooltip content={<CustomTooltip />} />
-            <Area type="monotone" dataKey="likes" stroke="#2563EB" strokeWidth={2.5} fill="url(#gLikes)" dot={{ r: 4, fill: '#fff', stroke: '#2563EB', strokeWidth: 2 }} />
+            <Area type="monotone" dataKey="likes" stroke="#F43F5E" strokeWidth={2.5} fill="url(#gLikes)" dot={{ r: 4, fill: '#fff', stroke: '#F43F5E', strokeWidth: 2 }} />
             <Area type="monotone" dataKey="guardados" stroke="#F59E0B" strokeWidth={2.5} fill="url(#gSaved)" dot={{ r: 4, fill: '#fff', stroke: '#F59E0B', strokeWidth: 2 }} />
             <Area type="monotone" dataKey="agendados" stroke="#10B981" strokeWidth={2.5} fill="url(#gAgend)" dot={{ r: 4, fill: '#fff', stroke: '#10B981', strokeWidth: 2 }} />
           </AreaChart>

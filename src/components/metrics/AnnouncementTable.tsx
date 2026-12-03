@@ -289,7 +289,7 @@ export default function AnnouncementTable({
                     <td className="px-4 py-4">
                       <div className="flex items-center justify-center gap-3 text-sm text-gray-600 whitespace-nowrap">
                         <span className="inline-flex items-center gap-1" title="Likes">
-                          <Heart className="w-4 h-4 text-rose-400" />
+                          <Heart className="w-4 h-4 text-rose-500" />
                           {(a.likes ?? 0).toLocaleString('es-MX')}
                         </span>
                         <span className="inline-flex items-center gap-1" title="Guardados">

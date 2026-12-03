@@ -9,6 +9,7 @@ import {
   Home,
   LogOut,
   Megaphone,
+  MessageSquareWarning,
   ShieldCheck,
 } from 'lucide-react';
 import clsx from 'clsx';
@@ -18,6 +19,7 @@ const navItems = [
   { href: '/dashboard/anuncios', label: 'Gestión de Anuncios', icon: Megaphone },
   { href: '/dashboard/eventos', label: 'Eventos y Agenda', icon: CalendarDays },
   { href: '/dashboard/notificaciones', label: 'Notificaciones Push', icon: Bell },
+  { href: '/dashboard/reportes', label: 'Reportes', icon: MessageSquareWarning },
   { href: '/dashboard/seguridad', label: 'Seguridad y Accesos', icon: ShieldCheck },
 ];
 
@@ -40,16 +42,18 @@ export default function Sidebar() {
   return (
     <aside className="fixed left-0 top-0 bottom-0 w-[260px] bg-sidebar flex flex-col z-50">
       {/* Logo */}
-      <div className="px-5 py-6 flex items-center gap-3">
-        <div className="w-10 h-10 bg-fer-blue rounded-xl flex items-center justify-center flex-shrink-0">
-          <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-          </svg>
+      <div className="px-4 pt-5 pb-4 border-b border-slate-800/80">
+        <div className="w-full rounded-xl bg-[#1B3B82] py-2.5 px-3 flex items-center justify-center ring-1 ring-white/10 shadow-sm">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/logo-fer.png"
+            alt="Fundación Esposos Rodríguez"
+            className="h-20 w-auto object-contain"
+          />
         </div>
-        <div>
-          <h1 className="text-white font-bold text-base leading-tight">FER Conecta</h1>
-          <p className="text-gray-400 text-xs">Panel Administrador</p>
-        </div>
+        <p className="text-center text-gray-400 text-xs mt-2.5 font-medium tracking-wide">
+          FER Conecta · Panel Administrador
+        </p>
       </div>
 
       {/* Navigation */}

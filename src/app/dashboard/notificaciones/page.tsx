@@ -146,7 +146,7 @@ export default function NotificacionesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <span className="badge-blue">FIREBASE CLOUD MESSAGING</span>
+        <span className="badge-blue">ALERTAS Y DIFUSIÓN</span>
         <h1 className="text-2xl font-bold text-gray-900 mt-2">Notificaciones Push</h1>
         <p className="text-sm text-gray-400 mt-1">
           Monitoreo de despacho automático al publicar (<code className="font-mono">becarios</code> /{' '}

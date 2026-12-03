@@ -2,7 +2,7 @@
 
 import { orderBy, where } from 'firebase/firestore';
 import { useCollection } from '@/hooks/useFirestore';
-import type { Notificacion, RegistroAuditoria, UsuarioDoc } from '@/types';
+import type { Notificacion, RegistroAuditoria, ReporteApp, UsuarioDoc } from '@/types';
 
 const ORDEN_NOTIF = [orderBy('creadoEn', 'desc')];
 const ORDEN_AUDIT = [orderBy('fecha', 'desc')];
@@ -18,4 +18,8 @@ export function useAuditoria(max = 50) {
 
 export function useAdmins() {
   return useCollection<UsuarioDoc>('users', SOLO_ADMINS, 50);
+}
+
+export function useReportes(max = 100) {
+  return useCollection<ReporteApp>('reportes', undefined, max);
 }
